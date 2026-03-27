@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>EduWatch — Smart Classroom</title>
+<link rel="stylesheet" href="style.css"/>
+<style>
+  body { background: #0a0e1a; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'Segoe UI', sans-serif; color: #e8eaf0; }
+  .hero { text-align: center; margin-bottom: 48px; }
+  .hero h1 { font-size: 3rem; font-weight: 700; letter-spacing: -1px; margin: 0 0 8px; background: linear-gradient(135deg, #4f9cff, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero p { color: #8892a4; font-size: 1.1rem; margin: 0; }
+  .cards { display: flex; gap: 24px; }
+  .card { background: #131929; border: 1px solid #1e2a40; border-radius: 20px; padding: 40px 36px; width: 300px; text-align: center; transition: border-color .2s, transform .2s; cursor: pointer; }
+  .card:hover { border-color: #4f9cff; transform: translateY(-4px); }
+  .card .icon { font-size: 3rem; margin-bottom: 16px; }
+  .card h2 { font-size: 1.3rem; font-weight: 600; margin: 0 0 8px; }
+  .card p { color: #8892a4; font-size: .9rem; margin: 0 0 24px; line-height: 1.5; }
+  .btn { display: block; width: 100%; padding: 12px; border-radius: 10px; border: none; font-size: 1rem; font-weight: 600; cursor: pointer; transition: opacity .2s; }
+  .btn-blue { background: #4f9cff; color: #fff; }
+  .btn-purple { background: #a78bfa; color: #fff; }
+  .btn:hover { opacity: .88; }
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); align-items: center; justify-content: center; z-index: 100; }
+  .modal-bg.open { display: flex; }
+  .modal { background: #131929; border: 1px solid #1e2a40; border-radius: 20px; padding: 40px; width: 360px; }
+  .modal h3 { margin: 0 0 24px; font-size: 1.3rem; }
+  .field { margin-bottom: 16px; }
+  .field label { display: block; font-size: .85rem; color: #8892a4; margin-bottom: 6px; }
+  .field input { width: 100%; box-sizing: border-box; background: #0a0e1a; border: 1px solid #1e2a40; border-radius: 10px; padding: 12px 14px; color: #e8eaf0; font-size: 1rem; outline: none; }
+  .field input:focus { border-color: #4f9cff; }
+  .modal-btns { display: flex; gap: 12px; margin-top: 24px; }
+  .modal-btns .btn { flex: 1; }
+  .btn-cancel { background: #1e2a40; color: #8892a4; }
+  .badge { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: .75rem; font-weight: 600; margin-bottom: 16px; }
+  .badge-blue { background: rgba(79,156,255,.15); color: #4f9cff; }
+  .badge-purple { background: rgba(167,139,250,.15); color: #a78bfa; }
+</style>
+</head>
+<body>
+<div class="hero">
+  <h1>EduWatch</h1>
+  <p>AI-powered smart classroom with real-time attention monitoring</p>
+</div>
+
+<div class="cards">
+  <div class="card" onclick="openTeacher()">
+    <div class="icon">🎓</div>
+    <span class="badge badge-blue">HOST</span>
+    <h2>I'm a Teacher</h2>
+    <p>Create a classroom, monitor students, control audio/video, and get an attention report.</p>
+    <button class="btn btn-blue">Create Class</button>
+  </div>
+
+  <div class="card" onclick="openStudent()">
+    <div class="icon">📚</div>
+    <span class="badge badge-purple">STUDENT</span>
+    <h2>I'm a Student</h2>
+    <p>Join your teacher's classroom with your roll number and name. Attention is monitored.</p>
+    <button class="btn btn-purple">Join Class</button>
+  </div>
+</div>
+
+<!-- Teacher Modal -->
+<div class="modal-bg" id="teacherModal">
+  <div class="modal">
+    <h3>🎓 Create Classroom</h3>
+    <div class="field">
+      <label>Your Name</label>
+      <input type="text" id="t-name" placeholder="e.g. Dr. Ramesh Kumar"/>
+    </div>
+    <div class="modal-btns">
+      <button class="btn btn-cancel" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-blue" onclick="createRoom()">Create Room</button>
+    </div>
+  </div>
+</div>
+
+<!-- Student Modal -->
+<div class="modal-bg" id="studentModal">
+  <div class="modal">
+    <h3>📚 Join Classroom</h3>
+    <div class="field">
+      <label>Room ID (from teacher)</label>
+      <input type="text" id="s-room" placeholder="e.g. A3B7XQ" style="text-transform:uppercase"/>
+    </div>
+    <div class="field">
+      <label>Your Roll Number</label>
+      <input type="text" id="s-roll" placeholder="e.g. 22BCM509"/>
+    </div>
+    <div class="field">
+      <label>Your Name</label>
+      <input type="text" id="s-name" placeholder="e.g. Bharath"/>
+    </div>
+    <div class="modal-btns">
+      <button class="btn btn-cancel" onclick="closeModals()">Cancel</button>
+      <button class="btn btn-purple" onclick="joinRoom()">Request to Join</button>
+    </div>
+  </div>
+</div>
+
+<script>
+function openTeacher() { document.getElementById('teacherModal').classList.add('open'); }
+function openStudent() { document.getElementById('studentModal').classList.add('open'); }
+function closeModals() {
+  document.getElementById('teacherModal').classList.remove('open');
+  document.getElementById('studentModal').classList.remove('open');
+}
+
+async function createRoom() {
+  const name = document.getElementById('t-name').value.trim();
+  if (!name) { alert('Enter your name'); return; }
+  const res = await fetch('/api/create-room', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+  const { roomId } = await res.json();
+  sessionStorage.setItem('role', 'teacher');
+  sessionStorage.setItem('name', name);
+  sessionStorage.setItem('roomId', roomId);
+  window.location.href = '/teacher.html';
+}
+
+async function joinRoom() {
+  const roomId = document.getElementById('s-room').value.trim().toUpperCase();
+  const rollNo = document.getElementById('s-roll').value.trim().toUpperCase();
+  const name = document.getElementById('s-name').value.trim();
+  if (!roomId || !rollNo || !name) { alert('Fill all fields'); return; }
+  const res = await fetch(`/api/room/${roomId}`);
+  if (!res.ok) { alert('Room not found. Check the Room ID.'); return; }
+  sessionStorage.setItem('role', 'student');
+  sessionStorage.setItem('rollNo', rollNo);
+  sessionStorage.setItem('name', name);
+  sessionStorage.setItem('roomId', roomId);
+  window.location.href = '/student.html';
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(); });
+</script>
+</body>
+</html>

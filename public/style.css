@@ -1,0 +1,7 @@
+/* Shared base styles for EduWatch */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #1e2a40; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #2a3a55; }

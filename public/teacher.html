@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>EduWatch — Teacher Dashboard</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0a0e1a; color: #e8eaf0; font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+/* ── Top Bar ── */
+#topbar { background: #131929; border-bottom: 1px solid #1e2a40; padding: 0 20px; height: 56px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+#topbar .left { display: flex; align-items: center; gap: 16px; }
+#topbar h1 { font-size: 1.1rem; font-weight: 700; background: linear-gradient(135deg,#4f9cff,#a78bfa); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.room-badge { background: rgba(79,156,255,.15); color: #4f9cff; border: 1px solid rgba(79,156,255,.3); border-radius: 8px; padding: 4px 12px; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.room-badge:hover { background: rgba(79,156,255,.25); }
+.timer { color: #8892a4; font-size: .9rem; font-variant-numeric: tabular-nums; }
+
+/* ── Controls Bar ── */
+#controls { background: #0f1421; border-bottom: 1px solid #1e2a40; padding: 10px 20px; display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+.ctrl-btn { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 10px; border: none; font-size: .9rem; font-weight: 600; cursor: pointer; transition: all .2s; }
+.ctrl-btn.active { background: #1e3a5f; color: #4f9cff; border: 1px solid #4f9cff44; }
+.ctrl-btn.inactive { background: #2a1a2a; color: #f87171; border: 1px solid #f8717144; }
+.ctrl-btn.green { background: #1a3a2a; color: #4ade80; border: 1px solid #4ade8044; }
+.ctrl-btn.red { background: #3a1a1a; color: #f87171; border: 1px solid #f8717144; }
+.ctrl-sep { width: 1px; height: 30px; background: #1e2a40; margin: 0 4px; }
+#end-btn { margin-left: auto; background: #7f1d1d; color: #fca5a5; border: none; padding: 8px 20px; border-radius: 10px; font-size: .9rem; font-weight: 700; cursor: pointer; }
+#end-btn:hover { background: #991b1b; }
+
+/* ── Main Layout ── */
+#main { display: flex; flex: 1; overflow: hidden; }
+
+/* ── Video Area ── */
+#video-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+#screen-share-area { display: none; background: #000; position: relative; height: 45%; border-bottom: 1px solid #1e2a40; }
+#screen-share-area.visible { display: block; }
+#screen-video { width: 100%; height: 100%; object-fit: contain; }
+#screen-label { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,.7); color: #4f9cff; padding: 4px 12px; border-radius: 6px; font-size: .8rem; }
+
+#teacher-preview { position: absolute; bottom: 10px; right: 10px; width: 160px; height: 100px; border-radius: 10px; overflow: hidden; border: 2px solid #4f9cff44; background: #000; z-index: 10; }
+#teacher-video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+#teacher-name-tag { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: .7rem; background: rgba(0,0,0,.6); color: #fff; padding: 2px; }
+
+/* Student grid */
+#student-grid { flex: 1; overflow-y: auto; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.student-tile { background: #131929; border: 1px solid #1e2a40; border-radius: 14px; overflow: hidden; position: relative; aspect-ratio: 4/3; }
+.student-tile.alert-active { border-color: #f87171; box-shadow: 0 0 0 2px rgba(248,113,113,.3); }
+.student-tile video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+.student-tile .no-video { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 2rem; background: #0f1421; }
+.tile-info { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,.85)); padding: 20px 10px 8px; }
+.tile-name { font-size: .8rem; font-weight: 600; }
+.tile-roll { font-size: .7rem; color: #8892a4; }
+.tile-controls { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+.tile-btn { width: 28px; height: 28px; border-radius: 50%; border: none; cursor: pointer; font-size: .75rem; display: flex; align-items: center; justify-content: center; transition: opacity .2s; }
+.tile-btn:hover { opacity: .8; }
+.tile-btn.mic-on { background: rgba(0,0,0,.6); color: #4ade80; }
+.tile-btn.mic-off { background: rgba(248,113,113,.8); color: #fff; }
+.tile-btn.cam-on { background: rgba(0,0,0,.6); color: #4f9cff; }
+.tile-btn.cam-off { background: rgba(248,113,113,.8); color: #fff; }
+.tile-status { position: absolute; top: 8px; left: 8px; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; display: inline-block; }
+.status-dot.alert { background: #f87171; animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* ── Right Sidebar ── */
+#sidebar { width: 320px; background: #131929; border-left: 1px solid #1e2a40; display: flex; flex-direction: column; flex-shrink: 0; }
+.sidebar-tabs { display: flex; border-bottom: 1px solid #1e2a40; }
+.stab { flex: 1; padding: 12px; text-align: center; font-size: .85rem; font-weight: 600; color: #8892a4; cursor: pointer; border: none; background: none; transition: color .2s; }
+.stab.active { color: #4f9cff; border-bottom: 2px solid #4f9cff; }
+.stab-panel { display: none; flex: 1; overflow-y: auto; padding: 12px; flex-direction: column; gap: 8px; }
+.stab-panel.active { display: flex; }
+
+/* Pending requests */
+.req-card { background: #0f1421; border: 1px solid #1e2a40; border-radius: 10px; padding: 12px; }
+.req-name { font-size: .9rem; font-weight: 600; }
+.req-roll { font-size: .8rem; color: #8892a4; margin-bottom: 10px; }
+.req-btns { display: flex; gap: 8px; }
+.req-btn { flex: 1; padding: 7px; border-radius: 8px; border: none; font-size: .82rem; font-weight: 600; cursor: pointer; }
+.req-admit { background: #4ade80; color: #0a1a0a; }
+.req-deny { background: #374151; color: #9ca3af; }
+
+/* Alerts */
+.alert-item { background: #1a0f0f; border: 1px solid #7f1d1d44; border-radius: 10px; padding: 10px 12px; }
+.alert-item .a-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.alert-roll { font-size: .82rem; font-weight: 700; color: #fca5a5; }
+.alert-time { font-size: .72rem; color: #8892a4; }
+.alert-msg { font-size: .82rem; color: #e8eaf0; }
+.alert-type { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: .72rem; font-weight: 700; margin-bottom: 4px; }
+.type-SLEEPING { background: rgba(239,68,68,.2); color: #f87171; }
+.type-YAWNING { background: rgba(245,158,11,.2); color: #fbbf24; }
+.type-NOT_LOOKING { background: rgba(167,139,250,.2); color: #a78bfa; }
+.no-data { text-align: center; color: #8892a4; font-size: .85rem; padding: 20px; }
+
+/* Chat */
+#chat-messages { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.chat-msg { background: #0f1421; border-radius: 10px; padding: 8px 12px; }
+.chat-msg .cm-sender { font-size: .75rem; font-weight: 600; color: #4f9cff; margin-bottom: 2px; }
+.chat-msg .cm-text { font-size: .85rem; }
+.chat-msg .cm-time { font-size: .7rem; color: #8892a4; text-align: right; margin-top: 2px; }
+#chat-input-row { display: flex; gap: 8px; }
+#chat-input-row input { flex: 1; background: #0f1421; border: 1px solid #1e2a40; border-radius: 8px; color: #e8eaf0; padding: 8px 12px; font-size: .85rem; outline: none; }
+#chat-input-row button { background: #4f9cff; color: #fff; border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; font-size: .85rem; }
+
+/* Dashboard tab */
+#dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dash-card { background: #0f1421; border: 1px solid #1e2a40; border-radius: 10px; padding: 14px; text-align: center; }
+.dash-num { font-size: 2rem; font-weight: 700; }
+.dash-label { font-size: .75rem; color: #8892a4; margin-top: 4px; }
+.blue { color: #4f9cff; }
+.red { color: #f87171; }
+.green { color: #4ade80; }
+.amber { color: #fbbf24; }
+#attention-bars { margin-top: 10px; }
+.att-bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: .78rem; }
+.att-bar-name { width: 80px; color: #8892a4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.att-bar-track { flex: 1; background: #1e2a40; border-radius: 4px; height: 8px; }
+.att-bar-fill { height: 8px; border-radius: 4px; background: #4ade80; transition: width .5s; }
+.att-bar-fill.medium { background: #fbbf24; }
+.att-bar-fill.low { background: #f87171; }
+.att-pct { width: 32px; text-align: right; color: #8892a4; }
+
+/* Toast */
+#toast { position: fixed; top: 20px; right: 20px; background: #131929; border: 1px solid #1e2a40; border-radius: 12px; padding: 12px 18px; font-size: .9rem; max-width: 300px; z-index: 999; transform: translateX(120%); transition: transform .3s; }
+#toast.show { transform: translateX(0); }
+#toast.toast-alert { border-color: #f8717144; background: #1a0f0f; }
+#toast.toast-info { border-color: #4f9cff44; }
+
+/* Modal for end class / report */
+#report-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.8); align-items: center; justify-content: center; z-index: 200; }
+#report-modal.open { display: flex; }
+.report-box { background: #131929; border: 1px solid #1e2a40; border-radius: 20px; padding: 36px; width: 480px; max-height: 80vh; overflow-y: auto; }
+.report-box h3 { font-size: 1.3rem; margin-bottom: 20px; }
+.report-section { margin-bottom: 20px; }
+.report-section h4 { font-size: .9rem; color: #8892a4; margin-bottom: 10px; text-transform: uppercase; letter-spacing: .05em; }
+.report-student-row { display: flex; justify-content: space-between; align-items: center; background: #0f1421; border-radius: 8px; padding: 10px 14px; margin-bottom: 6px; }
+.report-student-name { font-size: .9rem; }
+.report-alert-count { font-size: .85rem; color: #f87171; font-weight: 700; }
+.email-field { display: flex; gap: 10px; margin-top: 16px; }
+.email-field input { flex: 1; background: #0a0e1a; border: 1px solid #1e2a40; border-radius: 8px; color: #e8eaf0; padding: 10px 14px; font-size: .9rem; outline: none; }
+.email-field button { background: #4f9cff; color: #fff; border: none; border-radius: 8px; padding: 10px 18px; font-size: .9rem; font-weight: 600; cursor: pointer; }
+.close-btn { background: #1e2a40; color: #8892a4; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: .9rem; margin-top: 12px; width: 100%; }
+</style>
+</head>
+<body>
+
+<!-- Top Bar -->
+<div id="topbar">
+  <div class="left">
+    <h1>EduWatch</h1>
+    <span class="room-badge" id="room-badge" onclick="copyRoomId()" title="Click to copy">ROOM: ——</span>
+    <span class="timer" id="timer">00:00:00</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <span id="t-name-label" style="font-size:.9rem;color:#8892a4;"></span>
+    <button id="end-btn" onclick="endClass()">End Class</button>
+  </div>
+</div>
+
+<!-- Controls Bar -->
+<div id="controls">
+  <button class="ctrl-btn active" id="mic-btn" onclick="toggleMic()">🎙 Mic On</button>
+  <button class="ctrl-btn active" id="cam-btn" onclick="toggleCam()">📷 Camera On</button>
+  <div class="ctrl-sep"></div>
+  <button class="ctrl-btn green" id="screen-btn" onclick="toggleScreen()">🖥 Share Screen</button>
+  <div class="ctrl-sep"></div>
+  <button class="ctrl-btn active" onclick="muteAll()">🔇 Mute All Students</button>
+  <button class="ctrl-btn active" onclick="disableAllCam()">📵 Disable All Cams</button>
+</div>
+
+<!-- Main -->
+<div id="main">
+  <!-- Video Area -->
+  <div id="video-area">
+    <div id="screen-share-area">
+      <video id="screen-video" autoplay></video>
+      <div id="screen-label">🖥 Screen Share Active</div>
+    </div>
+    <div id="teacher-preview">
+      <video id="teacher-video" autoplay muted playsinline></video>
+      <div id="teacher-name-tag" id="t-name-tag">You</div>
+    </div>
+    <div id="student-grid">
+      <div class="no-data" id="no-students-msg">No students yet. Share the Room ID above.</div>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div class="sidebar-tabs">
+      <button class="stab active" onclick="switchTab('requests')">Requests <span id="req-count"></span></button>
+      <button class="stab" onclick="switchTab('alerts')">Alerts <span id="alert-count-badge"></span></button>
+      <button class="stab" onclick="switchTab('dashboard')">Dashboard</button>
+      <button class="stab" onclick="switchTab('chat')">Chat</button>
+    </div>
+
+    <!-- Requests tab -->
+    <div class="stab-panel active" id="tab-requests">
+      <div class="no-data" id="no-req-msg">No pending requests</div>
+    </div>
+
+    <!-- Alerts tab -->
+    <div class="stab-panel" id="tab-alerts">
+      <div class="no-data" id="no-alert-msg">No alerts yet</div>
+    </div>
+
+    <!-- Dashboard tab -->
+    <div class="stab-panel" id="tab-dashboard">
+      <div id="dash-grid">
+        <div class="dash-card"><div class="dash-num blue" id="d-students">0</div><div class="dash-label">Students</div></div>
+        <div class="dash-card"><div class="dash-num red" id="d-alerts">0</div><div class="dash-label">Total Alerts</div></div>
+        <div class="dash-card"><div class="dash-num amber" id="d-sleeping">0</div><div class="dash-label">Sleeping</div></div>
+        <div class="dash-card"><div class="dash-num amber" id="d-distracted">0</div><div class="dash-label">Distracted</div></div>
+      </div>
+      <div style="margin-top:14px;font-size:.8rem;color:#8892a4;font-weight:600;">Attention Score per Student</div>
+      <div id="attention-bars"></div>
+    </div>
+
+    <!-- Chat tab -->
+    <div class="stab-panel" id="tab-chat" style="flex-direction:column;">
+      <div id="chat-messages"></div>
+      <div id="chat-input-row">
+        <input type="text" id="chat-input" placeholder="Message to class..." onkeydown="if(event.key==='Enter')sendChat()"/>
+        <button onclick="sendChat()">Send</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Report Modal -->
+<div id="report-modal">
+  <div class="report-box">
+    <h3>📊 Class Report</h3>
+    <div class="report-section">
+      <h4>Summary</h4>
+      <div id="report-summary"></div>
+    </div>
+    <div class="report-section">
+      <h4>Student Alerts</h4>
+      <div id="report-students"></div>
+    </div>
+    <div class="report-section">
+      <h4>Send Report via Email</h4>
+      <div class="email-field">
+        <input type="email" id="report-email" placeholder="your@email.com"/>
+        <button onclick="sendEmailReport()">Send</button>
+      </div>
+    </div>
+    <button class="close-btn" onclick="closeReport()">Close & Leave</button>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<script>emailjs.init('Vphqn87UTdyP9ZOha');</script>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+// ── State ──────────────────────────────────────────────────
+const roomId   = sessionStorage.getItem('roomId');
+const myName   = sessionStorage.getItem('name') || 'Teacher';
+const socket   = io();
+const peers    = {};      // socketId → RTCPeerConnection
+const streams  = {};      // socketId → MediaStream
+const students = {};      // socketId → { rollNo, name, micEnabled, camEnabled }
+const alertLog = [];      // all alerts
+const attScores= {};      // socketId → score 0–100
+
+let localStream    = null;
+let screenStream   = null;
+let micOn          = true;
+let camOn          = true;
+let screenOn       = false;
+let timerInterval  = null;
+let startTime      = Date.now();
+let sessionReport  = null;
+
+const ICE_CONFIG = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+  ]
+};
+
+// ── Init ───────────────────────────────────────────────────
+document.getElementById('room-badge').textContent = `ROOM: ${roomId}`;
+document.getElementById('t-name-label').textContent = myName;
+
+async function init() {
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    document.getElementById('teacher-video').srcObject = localStream;
+  } catch(e) {
+    showToast('Camera/Mic not available: ' + e.message, 'alert');
+    localStream = new MediaStream();
+  }
+  socket.emit('teacher:join', { roomId, name: myName });
+  startTimer();
+}
+
+// ── Timer ─────────────────────────────────────────────────
+function startTimer() {
+  timerInterval = setInterval(() => {
+    const s = Math.floor((Date.now() - startTime) / 1000);
+    const h = String(Math.floor(s/3600)).padStart(2,'0');
+    const m = String(Math.floor((s%3600)/60)).padStart(2,'0');
+    const sec = String(s%60).padStart(2,'0');
+    document.getElementById('timer').textContent = `${h}:${m}:${sec}`;
+  }, 1000);
+}
+
+// ── Teacher controls ──────────────────────────────────────
+function toggleMic() {
+  micOn = !micOn;
+  if (localStream) localStream.getAudioTracks().forEach(t => t.enabled = micOn);
+  const btn = document.getElementById('mic-btn');
+  btn.textContent = micOn ? '🎙 Mic On' : '🔇 Mic Off';
+  btn.className = 'ctrl-btn ' + (micOn ? 'active' : 'inactive');
+  socket.emit('teacher:toggle-mic', { roomId, enabled: micOn });
+}
+
+function toggleCam() {
+  camOn = !camOn;
+  if (localStream) localStream.getVideoTracks().forEach(t => t.enabled = camOn);
+  const btn = document.getElementById('cam-btn');
+  btn.textContent = camOn ? '📷 Camera On' : '📷 Camera Off';
+  btn.className = 'ctrl-btn ' + (camOn ? 'active' : 'inactive');
+  socket.emit('teacher:toggle-video', { roomId, enabled: camOn });
+}
+
+async function toggleScreen() {
+  if (!screenOn) {
+    try {
+      screenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      document.getElementById('screen-video').srcObject = screenStream;
+      document.getElementById('screen-share-area').classList.add('visible');
+      document.getElementById('screen-btn').textContent = '🛑 Stop Share';
+      document.getElementById('screen-btn').className = 'ctrl-btn inactive';
+      screenOn = true;
+      socket.emit('teacher:screen-share-started', { roomId });
+
+      // Broadcast screen track to all peers
+      Object.entries(peers).forEach(([sid, pc]) => {
+        screenStream.getTracks().forEach(track => pc.addTrack(track, screenStream));
+      });
+
+      screenStream.getVideoTracks()[0].onended = () => stopScreen();
+    } catch(e) { showToast('Screen share cancelled', 'info'); }
+  } else { stopScreen(); }
+}
+
+function stopScreen() {
+  if (screenStream) screenStream.getTracks().forEach(t => t.stop());
+  document.getElementById('screen-video').srcObject = null;
+  document.getElementById('screen-share-area').classList.remove('visible');
+  document.getElementById('screen-btn').textContent = '🖥 Share Screen';
+  document.getElementById('screen-btn').className = 'ctrl-btn green';
+  screenOn = false;
+  socket.emit('teacher:screen-share-stopped', { roomId });
+}
+
+function muteAll() {
+  Object.keys(students).forEach(sid => controlStudent(sid, 'mute'));
+}
+function disableAllCam() {
+  Object.keys(students).forEach(sid => controlStudent(sid, 'disable-cam'));
+}
+function controlStudent(sid, action) {
+  socket.emit('teacher:control-student', { roomId, studentSocketId: sid, action });
+  if (students[sid]) {
+    if (action==='mute') students[sid].micEnabled = false;
+    if (action==='unmute') students[sid].micEnabled = true;
+    if (action==='disable-cam') students[sid].camEnabled = false;
+    if (action==='enable-cam') students[sid].camEnabled = true;
+    updateTile(sid);
+  }
+}
+
+// ── WebRTC ────────────────────────────────────────────────
+async function createPeer(studentSocketId) {
+  const pc = new RTCPeerConnection(ICE_CONFIG);
+  peers[studentSocketId] = pc;
+
+  if (localStream) localStream.getTracks().forEach(t => pc.addTrack(t, localStream));
+
+  pc.ontrack = (e) => {
+    streams[studentSocketId] = e.streams[0];
+    const tile = document.getElementById('tile-' + studentSocketId);
+    if (tile) {
+      const vid = tile.querySelector('video');
+      if (vid) vid.srcObject = e.streams[0];
+    }
+  };
+
+  pc.onicecandidate = (e) => {
+    if (e.candidate) {
+      socket.emit('webrtc:ice-candidate', { targetSocketId: studentSocketId, candidate: e.candidate });
+    }
+  };
+
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed') pc.restartIce();
+  };
+
+  // Teacher creates offer to student
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  socket.emit('webrtc:offer', { targetSocketId: studentSocketId, offer });
+}
+
+// ── Socket Events ─────────────────────────────────────────
+socket.on('teacher:joined', ({ roomId }) => {
+  showToast(`Room ${roomId} is live`, 'info');
+});
+
+socket.on('student:join-request', ({ socketId, rollNo, name }) => {
+  addRequest(socketId, rollNo, name);
+  showToast(`${rollNo} - ${name} wants to join`, 'info');
+  // Flash requests tab
+  document.querySelectorAll('.stab')[0].style.color = '#fbbf24';
+});
+
+socket.on('student:left', ({ socketId, rollNo, name }) => {
+  removeTile(socketId);
+  if (peers[socketId]) { peers[socketId].close(); delete peers[socketId]; }
+  delete students[socketId];
+  delete streams[socketId];
+  updateDashboard();
+  showToast(`${rollNo} - ${name} left`, 'info');
+});
+
+socket.on('room:student-list', ({ students: list }) => {
+  list.forEach(s => {
+    students[s.socketId] = s;
+    updateTile(s.socketId);
+  });
+  updateDashboard();
+});
+
+socket.on('webrtc:offer', async ({ offer, fromSocketId }) => {
+  // Shouldn't happen (teacher initiates), but handle gracefully
+});
+
+socket.on('webrtc:answer', async ({ answer, fromSocketId }) => {
+  const pc = peers[fromSocketId];
+  if (pc) await pc.setRemoteDescription(new RTCSessionDescription(answer));
+});
+
+socket.on('webrtc:ice-candidate', async ({ candidate, fromSocketId }) => {
+  const pc = peers[fromSocketId];
+  if (pc) try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch(e){}
+});
+
+socket.on('alert:received', (alert) => {
+  alertLog.push(alert);
+  addAlert(alert);
+  updateDashboard();
+  // Flash tile
+  const tile = document.getElementById('tile-' + findSocketByRoll(alert.rollNo));
+  if (tile) { tile.classList.add('alert-active'); setTimeout(() => tile.classList.remove('alert-active'), 5000); }
+  showToast(`⚠ ${alert.rollNo} - ${alert.name} is ${alert.type.replace('_',' ')}!`, 'alert');
+});
+
+socket.on('chat:message', ({ sender, message, role, time }) => {
+  addChatMsg(sender, message, time, role === 'teacher');
+});
+
+// ── Student join admitted (teacher side: create peer) ─────
+socket.on('student:new-peer', ({ socketId, rollNo, name }) => {
+  students[socketId] = { socketId, rollNo, name, micEnabled: true, camEnabled: true };
+  addTile(socketId, rollNo, name);
+  attScores[socketId] = 100;
+  updateDashboard();
+  createPeer(socketId);
+  document.getElementById('no-students-msg') && (document.getElementById('no-students-msg').style.display='none');
+});
+
+// ── UI: Join Requests ─────────────────────────────────────
+function addRequest(sid, rollNo, name) {
+  document.getElementById('no-req-msg').style.display = 'none';
+  const el = document.createElement('div');
+  el.className = 'req-card'; el.id = 'req-' + sid;
+  el.innerHTML = `
+    <div class="req-name">${name}</div>
+    <div class="req-roll">${rollNo}</div>
+    <div class="req-btns">
+      <button class="req-btn req-admit" onclick="admit('${sid}')">✔ Admit</button>
+      <button class="req-btn req-deny"  onclick="deny('${sid}')">✖ Deny</button>
+    </div>`;
+  document.getElementById('tab-requests').appendChild(el);
+  updateReqCount();
+}
+
+function admit(sid) {
+  socket.emit('teacher:admit-student', { roomId, studentSocketId: sid });
+  const el = document.getElementById('req-' + sid); if (el) el.remove();
+  updateReqCount();
+}
+function deny(sid) {
+  socket.emit('teacher:deny-student', { roomId, studentSocketId: sid });
+  const el = document.getElementById('req-' + sid); if (el) el.remove();
+  updateReqCount();
+}
+function updateReqCount() {
+  const c = document.getElementById('tab-requests').querySelectorAll('.req-card').length;
+  document.getElementById('req-count').textContent = c > 0 ? `(${c})` : '';
+}
+
+// ── UI: Student Tiles ─────────────────────────────────────
+function addTile(sid, rollNo, name) {
+  const grid = document.getElementById('student-grid');
+  document.getElementById('no-students-msg').style.display = 'none';
+  const tile = document.createElement('div');
+  tile.className = 'student-tile'; tile.id = 'tile-' + sid;
+  tile.innerHTML = `
+    <div class="status-dot" id="dot-${sid}"></div>
+    <video autoplay playsinline id="vid-${sid}"></video>
+    <div class="tile-controls">
+      <button class="tile-btn mic-on" id="mic-btn-${sid}" onclick="toggleStudentMic('${sid}')" title="Mute/Unmute">🎙</button>
+      <button class="tile-btn cam-on" id="cam-btn-${sid}" onclick="toggleStudentCam('${sid}')" title="Cam On/Off">📷</button>
+    </div>
+    <div class="tile-info">
+      <div class="tile-roll">${rollNo}</div>
+      <div class="tile-name">${name}</div>
+    </div>`;
+  grid.appendChild(tile);
+  if (streams[sid]) document.getElementById('vid-' + sid).srcObject = streams[sid];
+}
+
+function removeTile(sid) {
+  const el = document.getElementById('tile-' + sid); if (el) el.remove();
+  if (!document.querySelector('.student-tile')) {
+    document.getElementById('no-students-msg').style.display = 'block';
+  }
+}
+
+function updateTile(sid) {
+  const s = students[sid]; if (!s) return;
+  const mb = document.getElementById('mic-btn-' + sid);
+  const cb = document.getElementById('cam-btn-' + sid);
+  if (mb) { mb.textContent = s.micEnabled ? '🎙' : '🔇'; mb.className = 'tile-btn ' + (s.micEnabled ? 'mic-on' : 'mic-off'); }
+  if (cb) { cb.textContent = s.camEnabled ? '📷' : '📵'; cb.className = 'tile-btn ' + (s.camEnabled ? 'cam-on' : 'cam-off'); }
+}
+
+function toggleStudentMic(sid) {
+  const s = students[sid]; if (!s) return;
+  controlStudent(sid, s.micEnabled ? 'mute' : 'unmute');
+}
+function toggleStudentCam(sid) {
+  const s = students[sid]; if (!s) return;
+  controlStudent(sid, s.camEnabled ? 'disable-cam' : 'enable-cam');
+}
+
+// ── UI: Alerts ────────────────────────────────────────────
+function addAlert(alert) {
+  document.getElementById('no-alert-msg').style.display = 'none';
+  const el = document.createElement('div');
+  el.className = 'alert-item';
+  const t = new Date(alert.time).toLocaleTimeString();
+  el.innerHTML = `
+    <div class="a-top">
+      <span class="alert-roll">${alert.rollNo} — ${alert.name}</span>
+      <span class="alert-time">${t}</span>
+    </div>
+    <span class="alert-type type-${alert.type}">${alert.type.replace('_',' ')}</span>
+    <div class="alert-msg">${alert.rollNo} (${alert.name}) is ${alert.type.toLowerCase().replace('_',' ')}</div>`;
+  document.getElementById('tab-alerts').prepend(el);
+  document.getElementById('alert-count-badge').textContent = `(${alertLog.length})`;
+
+  // Penalize attention score
+  const sid = findSocketByRoll(alert.rollNo);
+  if (sid) {
+    attScores[sid] = Math.max(0, (attScores[sid] || 100) - 10);
+  }
+  updateAttentionBars();
+}
+
+function findSocketByRoll(rollNo) {
+  return Object.keys(students).find(sid => students[sid].rollNo === rollNo);
+}
+
+// ── UI: Dashboard ─────────────────────────────────────────
+function updateDashboard() {
+  document.getElementById('d-students').textContent = Object.keys(students).length;
+  document.getElementById('d-alerts').textContent = alertLog.length;
+  document.getElementById('d-sleeping').textContent = alertLog.filter(a=>a.type==='SLEEPING').length;
+  document.getElementById('d-distracted').textContent = alertLog.filter(a=>a.type==='NOT_LOOKING').length;
+  updateAttentionBars();
+}
+
+function updateAttentionBars() {
+  const bars = document.getElementById('attention-bars');
+  bars.innerHTML = '';
+  Object.entries(students).forEach(([sid, s]) => {
+    const score = attScores[sid] ?? 100;
+    const cls = score >= 70 ? '' : score >= 40 ? 'medium' : 'low';
+    bars.innerHTML += `
+      <div class="att-bar-row">
+        <div class="att-bar-name" title="${s.name}">${s.name}</div>
+        <div class="att-bar-track"><div class="att-bar-fill ${cls}" style="width:${score}%"></div></div>
+        <div class="att-pct">${score}%</div>
+      </div>`;
+  });
+  if (!bars.innerHTML) bars.innerHTML = '<div class="no-data">No students yet</div>';
+}
+
+// ── Chat ──────────────────────────────────────────────────
+function sendChat() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim(); if (!msg) return;
+  socket.emit('chat:message', { roomId, sender: myName, message: msg, role: 'teacher' });
+  input.value = '';
+}
+
+function addChatMsg(sender, message, time, isMe) {
+  const div = document.createElement('div');
+  div.className = 'chat-msg';
+  div.innerHTML = `<div class="cm-sender">${isMe ? '(You) ' : ''}${sender}</div><div class="cm-text">${message}</div><div class="cm-time">${time}</div>`;
+  const box = document.getElementById('chat-messages');
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+// ── Tabs ──────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.stab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.stab-panel').forEach(p => p.classList.remove('active'));
+  const idx = ['requests','alerts','dashboard','chat'].indexOf(tab);
+  document.querySelectorAll('.stab')[idx].classList.add('active');
+  document.querySelectorAll('.stab')[idx].style.color = '';
+  document.getElementById('tab-' + tab).classList.add('active');
+}
+
+// ── Toast ─────────────────────────────────────────────────
+function showToast(msg, type='info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'show toast-' + type;
+  setTimeout(() => t.className = '', 4000);
+}
+
+// ── Copy Room ID ──────────────────────────────────────────
+function copyRoomId() {
+  navigator.clipboard.writeText(roomId);
+  showToast('Room ID copied: ' + roomId, 'info');
+}
+
+// ── End Class ─────────────────────────────────────────────
+async function endClass() {
+  clearInterval(timerInterval);
+  const res = await fetch(`/api/session/${roomId}`);
+  sessionReport = await res.json();
+  showReport(sessionReport);
+}
+
+function showReport(report) {
+  const dur = report.duration || 0;
+  document.getElementById('report-summary').innerHTML = `
+    <div class="report-student-row"><span>Duration</span><span style="color:#4f9cff">${dur} min</span></div>
+    <div class="report-student-row"><span>Students</span><span style="color:#4ade80">${report.students.length}</span></div>
+    <div class="report-student-row"><span>Total Alerts</span><span style="color:#f87171">${report.totalAlerts}</span></div>`;
+
+  const sDiv = document.getElementById('report-students');
+  sDiv.innerHTML = '';
+  report.students.forEach(s => {
+    sDiv.innerHTML += `
+      <div class="report-student-row">
+        <span class="report-student-name">${s.rollNo} — ${s.name}</span>
+        <span class="report-alert-count">${s.alertCount} alert${s.alertCount!==1?'s':''}</span>
+      </div>`;
+  });
+  if (!report.students.length) sDiv.innerHTML = '<div class="no-data">No students recorded</div>';
+  document.getElementById('report-modal').classList.add('open');
+}
+
+function closeReport() {
+  sessionStorage.clear();
+  window.location.href = '/';
+}
+
+function sendEmailReport() {
+  const email = document.getElementById('report-email').value.trim();
+  if (!email || !sessionReport) { alert('Enter your email'); return; }
+  // EmailJS — user must configure (see README)
+  if (typeof emailjs === 'undefined') {
+    alert('EmailJS not configured. See README for setup instructions.');
+    return;
+  }
+
+  const studentRows = sessionReport.students.map(s =>
+    `${s.rollNo} - ${s.name}: ${s.alertCount} alert(s)`
+  ).join('\n');
+
+  const alertDetails = sessionReport.allAlerts.slice(0,20).map(a =>
+    `[${new Date(a.time).toLocaleTimeString()}] ${a.rollNo} (${a.name}): ${a.type}`
+  ).join('\n');
+
+  emailjs.send('service_agdel8s', 'template_lycd1k5', {
+    to_email: email,
+    room_id: sessionReport.roomId,
+    duration: sessionReport.duration + ' minutes',
+    student_count: sessionReport.students.length,
+    total_alerts: sessionReport.totalAlerts,
+    student_summary: studentRows,
+    alert_details: alertDetails,
+  }).then(() => {
+    showToast('Report sent to ' + email, 'info');
+    closeReport();
+  }).catch(e => {
+    alert('Email failed: ' + e.text + '\n\nConfigure EmailJS in README.');
+  });
+}
+
+// ── Start ─────────────────────────────────────────────────
+if (!roomId) { window.location.href = '/'; } else { init(); }
+</script>
+</body>
+</html>
